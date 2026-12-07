@@ -1,49 +1,21 @@
 {
-  "name": "ai-automation-agency",
-  "version": "1.0.0",
-  "description": "A polished React landing page and client onboarding tool for AI Automation Agency services",
-  "main": "src/index.js",
+  "name": "autoflow-agency",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Productized automation services with durable lead intake and an operator dashboard",
+  "license": "MIT",
+  "engines": { "node": ">=24 <25", "pnpm": ">=12 <13" },
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "dev": "node --env-file-if-exists=.env scripts/dev.mjs",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "check": "pnpm test && pnpm build && pnpm test:e2e",
+    "backup": "node --env-file-if-exists=.env scripts/backup.mjs"
   },
-  "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.15.0",
-    "framer-motion": "^10.16.4",
-    "@heroicons/react": "^2.0.18",
-    "react-scripts": "5.0.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/forms": "^0.5.6",
-    "autoprefixer": "^10.4.15",
-    "postcss": "^8.4.29",
-    "tailwindcss": "^3.3.3"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "keywords": [
-    "react",
-    "automation",
-    "ai",
-    "landing-page",
-    "onboarding",
-    "tailwindcss",
-    "framer-motion"
-  ],
-  "author": "AI Automation Agency",
-  "license": "MIT"
+  "dependencies": { "react": "19.3.1", "react-dom": "19.3.1" },
+  "devDependencies": { "@playwright/test": "1.65.2", "vite": "8.4.1" }
 }
