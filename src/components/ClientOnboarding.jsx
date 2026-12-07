@@ -1,511 +1,77 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { 
-  CheckCircleIcon, 
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  UserIcon,
-  BuildingOfficeIcon,
-  CogIcon,
-  DocumentTextIcon
-} from '@heroicons/react/24/outline';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { validateLead, SERVICES, BUDGETS } from '../../shared/validation.mjs';
+import { request } from '../api.js';
 
-const ClientOnboarding = () => {
-  const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState({
-    // Company Info
-    companyName: '',
-    industry: '',
-    companySize: '',
-    website: '',
-
-    // Contact Info
-    name: '',
-    email: '',
-    phone: '',
-    role: '',
-
-    // Business Needs
-    currentChallenges: [],
-    automationGoals: [],
-    timeSpentOnTasks: '',
-    budget: '',
-    timeline: '',
-
-    // Current Tools
-    currentTools: [],
-    integrationNeeds: [],
-    additionalInfo: ''
-  });
-
-  const totalSteps = 4;
-
-  const handleInputChange = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleArrayChange = (field, value, checked) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: checked 
-        ? [...prev[field], value]
-        : prev[field].filter(item => item !== value)
-    }));
-  };
-
-  const nextStep = () => {
-    if (currentStep < totalSteps) {
-      setCurrentStep(currentStep + 1);
+const STEPS = ['Your business', 'The workflow', 'Review & send'];
+const GROUPS = [['company', 'name', 'email'], ['service', 'budget', 'message'], ['consent']];
+const blank = { company: '', name: '', email: '', service: 'starter', budget: '', message: '', consent: false, website: '' };
+function Field({ id, label, error, hint, children }) {
+  return <div className="field"><label htmlFor={id}>{label}</label>{children}{hint && <p className="field-hint" id={`${id}-hint`}>{hint}</p>}{error && <p className="field-error" id={`${id}-error`}>{error}</p>}</div>;
+}
+export default function ClientOnboarding() {
+  const [form, setForm] = useState(() => { const service = new URLSearchParams(window.location.search).get('package'); return { ...blank, service: Object.hasOwn(SERVICES, service || '') ? service : 'starter' }; });
+  const [step, setStep] = useState(0);
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState('');
+  const lastAttempt = useRef(null);
+  const successHeading = useRef(null);
+  useEffect(() => { if (receipt) successHeading.current?.focus(); }, [receipt]);
+  function change(event) {
+    const { name, value, checked, type } = event.target;
+    setForm(current => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
+    setErrors(current => { const next = { ...current }; delete next[name]; return next; });
+    setError('');
+  }
+  function focusField(name) { requestAnimationFrame(() => document.getElementById(name)?.focus()); }
+  function next() {
+    const validation = validateLead(form);
+    const selected = Object.fromEntries(Object.entries(validation.errors).filter(([name]) => GROUPS[step].includes(name)));
+    setErrors(selected); setError('');
+    if (Object.keys(selected).length) { focusField(Object.keys(selected)[0]); return; }
+    setStep(current => Math.min(2, current + 1));
+  }
+  async function submit(event) {
+    event.preventDefault();
+    if (step < 2) { next(); return; }
+    const validation = validateLead(form);
+    if (!validation.valid) {
+      setErrors(validation.errors);
+      const field = Object.keys(validation.errors)[0];
+      setStep(Math.max(0, GROUPS.findIndex(group => group.includes(field))));
+      focusField(field); return;
     }
-  };
-
-  const prevStep = () => {
-    if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-
-  const handleSubmit = () => {
-    console.log('Form submitted:', formData);
-    // Handle form submission - send to API, show success message, etc.
-    alert('Thank you! We\'ll contact you within 24 hours to schedule your free consultation.');
-  };
-
-  const steps = [
-    { number: 1, title: 'Company Info', icon: BuildingOfficeIcon },
-    { number: 2, title: 'Contact Details', icon: UserIcon },
-    { number: 3, title: 'Business Needs', icon: CogIcon },
-    { number: 4, title: 'Current Setup', icon: DocumentTextIcon }
-  ];
-
-  const industries = [
-    'Technology', 'Healthcare', 'Finance', 'Education', 'Manufacturing',
-    'Retail', 'Real Estate', 'Legal', 'Consulting', 'Marketing', 'Other'
-  ];
-
-  const companySizes = [
-    '1-10 employees', '11-50 employees', '51-200 employees', 
-    '201-500 employees', '501-1000 employees', '1000+ employees'
-  ];
-
-  const challengeOptions = [
-    'Manual data entry', 'Email management', 'Report generation',
-    'Customer support', 'Scheduling', 'Document processing',
-    'Lead qualification', 'Social media management', 'Inventory tracking'
-  ];
-
-  const goalOptions = [
-    'Reduce manual work', 'Improve efficiency', 'Save costs',
-    'Better customer experience', 'Scale operations', 'Reduce errors',
-    'Free up time for strategic work', 'Improve data accuracy'
-  ];
-
-  const toolOptions = [
-    'CRM (Salesforce, HubSpot)', 'Email (Gmail, Outlook)', 'Slack/Teams',
-    'Google Workspace', 'Microsoft 365', 'Zapier', 'Calendly',
-    'QuickBooks', 'Shopify', 'WordPress', 'Social Media Tools'
-  ];
-
-  const budgetRanges = [
-    'Under $1,000/month', '$1,000-$5,000/month', '$5,000-$15,000/month',
-    '$15,000-$50,000/month', 'Over $50,000/month', 'Need consultation'
-  ];
-
-  const timelineOptions = [
-    'ASAP', '1-3 months', '3-6 months', '6-12 months', 'Just exploring'
-  ];
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900">
-      {/* Header */}
-      <div className="bg-white bg-opacity-10 backdrop-blur-lg border-b border-white border-opacity-20">
-        <div className="max-w-4xl mx-auto px-6 py-6">
-          <div className="flex items-center justify-between">
-            <Link to="/" className="flex items-center text-white hover:text-cyan-300 transition-colors">
-              <ArrowLeftIcon className="h-5 w-5 mr-2" />
-              Back to Home
-            </Link>
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-gradient-to-r from-cyan-400 to-blue-500 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold">AI</span>
-              </div>
-              <span className="ml-2 text-xl font-bold text-white">AutoFlow</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-4xl mx-auto px-6 py-12">
-        {/* Progress Bar */}
-        <div className="mb-12">
-          <div className="flex items-center justify-center space-x-8">
-            {steps.map((step, index) => (
-              <div key={step.number} className="flex items-center">
-                <div className={`flex items-center justify-center w-12 h-12 rounded-full border-2 transition-all ${
-                  currentStep >= step.number
-                    ? 'bg-cyan-500 border-cyan-500 text-white'
-                    : 'border-gray-400 text-gray-400'
-                }`}>
-                  {currentStep > step.number ? (
-                    <CheckCircleIcon className="h-6 w-6" />
-                  ) : (
-                    <step.icon className="h-6 w-6" />
-                  )}
-                </div>
-                <div className="ml-3 hidden md:block">
-                  <div className={`text-sm font-medium ${
-                    currentStep >= step.number ? 'text-white' : 'text-gray-400'
-                  }`}>
-                    Step {step.number}
-                  </div>
-                  <div className={`text-sm ${
-                    currentStep >= step.number ? 'text-cyan-300' : 'text-gray-500'
-                  }`}>
-                    {step.title}
-                  </div>
-                </div>
-                {index < steps.length - 1 && (
-                  <div className={`w-16 h-0.5 mx-4 ${
-                    currentStep > step.number ? 'bg-cyan-500' : 'bg-gray-600'
-                  }`} />
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Form Content */}
-        <motion.div
-          key={currentStep}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.3 }}
-          className="bg-white bg-opacity-10 backdrop-blur-lg rounded-2xl p-8 border border-white border-opacity-20"
-        >
-          {currentStep === 1 && (
-            <div>
-              <h2 className="text-2xl font-bold text-white mb-6">Tell Us About Your Company</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Company Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.companyName}
-                    onChange={(e) => handleInputChange('companyName', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="Acme Corporation"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Industry *
-                  </label>
-                  <select
-                    value={formData.industry}
-                    onChange={(e) => handleInputChange('industry', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    required
-                  >
-                    <option value="" className="bg-gray-800">Select Industry</option>
-                    {industries.map(industry => (
-                      <option key={industry} value={industry} className="bg-gray-800">
-                        {industry}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Company Size *
-                  </label>
-                  <select
-                    value={formData.companySize}
-                    onChange={(e) => handleInputChange('companySize', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    required
-                  >
-                    <option value="" className="bg-gray-800">Select Company Size</option>
-                    {companySizes.map(size => (
-                      <option key={size} value={size} className="bg-gray-800">
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Website
-                  </label>
-                  <input
-                    type="url"
-                    value={formData.website}
-                    onChange={(e) => handleInputChange('website', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="https://www.company.com"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {currentStep === 2 && (
-            <div>
-              <h2 className="text-2xl font-bold text-white mb-6">Contact Information</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => handleInputChange('name', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="John Smith"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Email Address *
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleInputChange('email', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="john@company.com"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => handleInputChange('phone', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="+1 (555) 123-4567"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Role/Title *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.role}
-                    onChange={(e) => handleInputChange('role', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="CEO, CTO, Operations Manager"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {currentStep === 3 && (
-            <div>
-              <h2 className="text-2xl font-bold text-white mb-6">Business Needs Assessment</h2>
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-3">
-                    What are your current challenges? (Select all that apply)
-                  </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {challengeOptions.map(challenge => (
-                      <label key={challenge} className="flex items-center space-x-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.currentChallenges.includes(challenge)}
-                          onChange={(e) => handleArrayChange('currentChallenges', challenge, e.target.checked)}
-                          className="w-4 h-4 text-cyan-500 bg-transparent border-gray-400 rounded focus:ring-cyan-400"
-                        />
-                        <span className="text-gray-300 text-sm">{challenge}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-3">
-                    What are your automation goals? (Select all that apply)
-                  </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {goalOptions.map(goal => (
-                      <label key={goal} className="flex items-center space-x-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.automationGoals.includes(goal)}
-                          onChange={(e) => handleArrayChange('automationGoals', goal, e.target.checked)}
-                          className="w-4 h-4 text-cyan-500 bg-transparent border-gray-400 rounded focus:ring-cyan-400"
-                        />
-                        <span className="text-gray-300 text-sm">{goal}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
-                      How many hours per week does your team spend on repetitive tasks?
-                    </label>
-                    <select
-                      value={formData.timeSpentOnTasks}
-                      onChange={(e) => handleInputChange('timeSpentOnTasks', e.target.value)}
-                      className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    >
-                      <option value="" className="bg-gray-800">Select hours per week</option>
-                      <option value="1-5 hours" className="bg-gray-800">1-5 hours</option>
-                      <option value="5-10 hours" className="bg-gray-800">5-10 hours</option>
-                      <option value="10-20 hours" className="bg-gray-800">10-20 hours</option>
-                      <option value="20-40 hours" className="bg-gray-800">20-40 hours</option>
-                      <option value="40+ hours" className="bg-gray-800">40+ hours</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
-                      What's your budget range for automation?
-                    </label>
-                    <select
-                      value={formData.budget}
-                      onChange={(e) => handleInputChange('budget', e.target.value)}
-                      className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    >
-                      <option value="" className="bg-gray-800">Select budget range</option>
-                      {budgetRanges.map(range => (
-                        <option key={range} value={range} className="bg-gray-800">
-                          {range}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    What's your timeline for implementation?
-                  </label>
-                  <select
-                    value={formData.timeline}
-                    onChange={(e) => handleInputChange('timeline', e.target.value)}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                  >
-                    <option value="" className="bg-gray-800">Select timeline</option>
-                    {timelineOptions.map(timeline => (
-                      <option key={timeline} value={timeline} className="bg-gray-800">
-                        {timeline}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {currentStep === 4 && (
-            <div>
-              <h2 className="text-2xl font-bold text-white mb-6">Current Setup & Integration Needs</h2>
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-3">
-                    What tools are you currently using? (Select all that apply)
-                  </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {toolOptions.map(tool => (
-                      <label key={tool} className="flex items-center space-x-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.currentTools.includes(tool)}
-                          onChange={(e) => handleArrayChange('currentTools', tool, e.target.checked)}
-                          className="w-4 h-4 text-cyan-500 bg-transparent border-gray-400 rounded focus:ring-cyan-400"
-                        />
-                        <span className="text-gray-300 text-sm">{tool}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-3">
-                    Which integrations are most important to you? (Select all that apply)
-                  </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {toolOptions.map(integration => (
-                      <label key={integration} className="flex items-center space-x-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.integrationNeeds.includes(integration)}
-                          onChange={(e) => handleArrayChange('integrationNeeds', integration, e.target.checked)}
-                          className="w-4 h-4 text-cyan-500 bg-transparent border-gray-400 rounded focus:ring-cyan-400"
-                        />
-                        <span className="text-gray-300 text-sm">{integration}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Additional Information
-                  </label>
-                  <textarea
-                    value={formData.additionalInfo}
-                    onChange={(e) => handleInputChange('additionalInfo', e.target.value)}
-                    rows={4}
-                    className="w-full px-4 py-3 bg-white bg-opacity-20 border border-white border-opacity-30 rounded-lg text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="Tell us anything else about your business, specific requirements, or questions you have..."
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Navigation Buttons */}
-          <div className="flex justify-between items-center mt-8">
-            <button
-              onClick={prevStep}
-              disabled={currentStep === 1}
-              className={`flex items-center px-6 py-3 rounded-lg transition-all ${
-                currentStep === 1
-                  ? 'text-gray-500 cursor-not-allowed'
-                  : 'text-white border border-white border-opacity-30 hover:bg-white hover:bg-opacity-10'
-              }`}
-            >
-              <ArrowLeftIcon className="h-4 w-4 mr-2" />
-              Previous
-            </button>
-
-            {currentStep < totalSteps ? (
-              <button
-                onClick={nextStep}
-                className="flex items-center px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white rounded-lg hover:from-cyan-600 hover:to-blue-700 transition-all"
-              >
-                Next
-                <ArrowRightIcon className="h-4 w-4 ml-2" />
-              </button>
-            ) : (
-              <button
-                onClick={handleSubmit}
-                className="flex items-center px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-lg hover:from-green-600 hover:to-emerald-700 transition-all font-semibold"
-              >
-                Submit Application
-              </button>
-            )}
-          </div>
-        </motion.div>
-      </div>
+    setBusy(true); setError('');
+    const body = JSON.stringify(validation.value);
+    if (!lastAttempt.current || lastAttempt.current.body !== body) lastAttempt.current = { body, key: crypto.randomUUID() };
+    try {
+      const result = await request('/api/leads', { method: 'POST', headers: { 'idempotency-key': lastAttempt.current.key }, body });
+      if (!result.reference) throw new Error('Receipt unavailable.');
+      setReceipt(result.reference);
+    } catch (failure) {
+      if (Object.keys(failure.fields || {}).length) {
+        setErrors(failure.fields);
+        const field = Object.keys(failure.fields)[0];
+        setStep(Math.max(0, GROUPS.findIndex(group => group.includes(field))));
+        focusField(field);
+      }
+      setError(`${failure.message} We couldn’t confirm receipt. Retry with the same details to avoid a duplicate enquiry.`);
+    } finally { setBusy(false); }
+  }
+  const attributes = name => ({ id: name, name, value: form[name], onChange: change, 'aria-invalid': Boolean(errors[name]), 'aria-describedby': errors[name] ? `${name}-error` : undefined });
+  if (receipt) return <section className="narrow section success-card"><span className="success-icon" aria-hidden="true">✓</span><p className="eyebrow">SAVED SUCCESSFULLY</p><h1 ref={successHeading} tabIndex={-1}>Your enquiry is saved.</h1><p role="status">An operator can now review your workflow. No payment has been taken and no subscription has started.</p><div className="receipt"><span>Your reference</span><code>{receipt}</code></div><p className="muted">Keep this reference if you need to contact us. We’ll review the scope before proposing any paid work.</p><a href="/" className="button secondary">Back to AutoFlow</a></section>;
+  return <section className="form-layout container section"><aside className="form-intro"><a href="/" className="text-link">← Back to AutoFlow</a><p className="eyebrow">START WITH ONE WORKFLOW</p><h1>Let’s make<br />the next step clear.</h1><p>Tell us what gets stuck. We’ll use your request to assess fit and discuss a concrete scope.</p><div className="card subtle-card"><h2>Before you send</h2><ul className="check-list"><li>No payment or commitment</li><li>No account required</li><li>Only details needed for this enquiry</li></ul><p className="fine-print">Do not include passwords, API keys, financial account details or sensitive customer records.</p></div></aside>
+    <div className="form-panel card"><ol className="progress-steps" aria-label="Enquiry progress">{STEPS.map((title, index) => <li key={title} aria-current={step === index ? 'step' : undefined} className={step >= index ? 'active' : ''}><span>{index < step ? '✓' : index + 1}</span><small>{title}</small></li>)}</ol>
+      <form noValidate onSubmit={submit}><fieldset disabled={busy}><legend className="sr-only">{STEPS[step]}</legend><div className="form-heading"><small className="eyebrow">STEP {step + 1} OF 3</small><h2>{STEPS[step]}</h2><p>All visible fields are required.</p></div>
+        {Object.keys(errors).length > 0 && <p className="alert error" role="alert">Please check the highlighted fields before continuing.</p>}
+        {error && <p className="alert error" role="alert">{error}</p>}
+        <div className="honeypot" aria-hidden="true"><label htmlFor="website">Leave this field empty</label><input id="website" name="website" value={form.website} onChange={change} tabIndex={-1} autoComplete="off" /></div>
+        {step === 0 && <div className="field-stack"><Field id="company" label="Company name" error={errors.company}><input {...attributes('company')} autoComplete="organization" maxLength={120} required /></Field><Field id="name" label="Your name" error={errors.name}><input {...attributes('name')} autoComplete="name" maxLength={100} required /></Field><Field id="email" label="Work email" error={errors.email}><input {...attributes('email')} type="email" autoComplete="email" maxLength={254} required /></Field></div>}
+        {step === 1 && <div className="field-stack"><Field id="service" label="Service" error={errors.service}><select {...attributes('service')} required>{Object.entries(SERVICES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field><Field id="budget" label="Approximate project budget (USD)" error={errors.budget}><select {...attributes('budget')} required><option value="">Choose a range</option>{BUDGETS.map(value => <option key={value}>{value}</option>)}</select></Field><Field id="message" label="What would you like to improve?" error={errors.message} hint="20–3,000 characters. Include the task and tools—not secrets or customer records."><textarea {...attributes('message')} aria-describedby={errors.message ? 'message-hint message-error' : 'message-hint'} rows={6} minLength={20} maxLength={3000} required placeholder="We collect enquiries in a form, copy them into our CRM, then manually remind the sales team…" /></Field></div>}
+        {step === 2 && <div className="field-stack"><dl className="review-list"><div><dt>Business</dt><dd>{form.company}</dd></div><div><dt>Contact</dt><dd>{form.name}<br />{form.email}</dd></div><div><dt>Service</dt><dd>{SERVICES[form.service]}</dd></div><div><dt>Budget</dt><dd>{form.budget}</dd></div><div><dt>The workflow</dt><dd className="preserve-lines">{form.message}</dd></div></dl><div className="field"><label className="checkbox-label" htmlFor="consent"><input id="consent" name="consent" type="checkbox" checked={form.consent} onChange={change} aria-invalid={Boolean(errors.consent)} aria-describedby={errors.consent ? 'consent-error' : undefined} required /><span>I’ve read the <a href="/privacy" target="_blank" rel="noreferrer">privacy notice (opens in a new tab)</a> and agree to be contacted about this request.</span></label>{errors.consent && <p id="consent-error" className="field-error">{errors.consent}</p>}</div></div>}
+        <div className="form-actions">{step > 0 ? <button type="button" className="button secondary" onClick={() => { setStep(step - 1); setErrors({}); setError(''); }}>Back</button> : <span />}<button className="button primary" type="submit">{busy ? 'Saving enquiry…' : step < 2 ? 'Continue →' : 'Send enquiry'}</button></div><p className="fine-print">Your details stay in this page until you send them. No draft is saved to browser storage.</p>
+      </fieldset></form>
     </div>
-  );
-};
-
-export default ClientOnboarding;
+  </section>;
+}
