@@ -3,7 +3,7 @@
   "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Productized automation services with durable lead intake and an operator dashboard",
+  "description": "Productized automation services with durable lead intake and an operator workspace",
   "license": "MIT",
   "engines": { "node": ">=24 <25", "pnpm": ">=12 <13" },
   "packageManager": "pnpm@12.26.0",
@@ -13,7 +13,7 @@
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:e2e": "playwright test",
-    "check": "pnpm test && pnpm build && pnpm test:e2e",
+    "check": "node --test --test-concurrency=1 tests/*.test.mjs && vite build && playwright test",
     "backup": "node --env-file-if-exists=.env scripts/backup.mjs"
   },
   "dependencies": { "react": "19.3.1", "react-dom": "19.3.1" },
